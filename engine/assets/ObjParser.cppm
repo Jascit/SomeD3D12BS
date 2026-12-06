@@ -163,7 +163,7 @@ class ObjParser
                     tokens.push_back(token);
                 }
 
-                auto func = [&](const Token &token) {
+                auto get_or_add_vertex = [&](const Token &token) {
                     core::vertex_index index = 0;
                     auto it = map.find(token);
                     if (it == map.end())
@@ -180,11 +180,12 @@ class ObjParser
                     }
                     return index;
                 };
-                core::vertex_index main_vertex_index = func(tokens[0]);
+
+                core::vertex_index main_vertex_index = get_or_add_vertex(tokens[0]);
                 for (size_t i = 1; i < tokens.size() - 1; i++)
                 {
-                    core::vertex_index index1 = func(tokens[i]);
-                    core::vertex_index index2 = func(tokens[i + 1]);
+                    core::vertex_index index1 = get_or_add_vertex(tokens[i]);
+                    core::vertex_index index2 = get_or_add_vertex(tokens[i + 1]);
                     data.indices.push_back(main_vertex_index);
                     data.indices.push_back(index1);
                     data.indices.push_back(index2);
