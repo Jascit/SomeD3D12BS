@@ -16,7 +16,6 @@
 #include <sstream>
 #include <windows.h>
 import core.log;
-import d3d12.obj_parser;
 
 TEST_CASE("Checking sstream", "[fstream]")
 {

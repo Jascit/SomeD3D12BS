@@ -10,6 +10,7 @@ FetchContent_MakeAvailable(Catch2)
 
 add_library(AllTestsTogether OBJECT
         d3d12/stream.cpp
+        core/containers_tests.cpp
         d3d12/set_name_test.cpp
 )
 

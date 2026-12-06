@@ -10,7 +10,6 @@
  */
 module;
 #include <dxgi1_6.h>
-#include <wrl/client.h>
 export module d3d12.context:factory;
 import d3d12.com_resource;
 using namespace Microsoft::WRL;
@@ -19,8 +18,6 @@ export namespace d3d12
 {
 class Factory : public ComResource<IDXGIFactory6>
 {
-    using base = ComResource;
-
   public:
     static auto create(const char *name) noexcept -> Factory;
 

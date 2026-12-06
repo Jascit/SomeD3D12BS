@@ -96,6 +96,6 @@ template <D3D12_DESCRIPTOR_HEAP_TYPE HType> class DescriptorHeap : public ComRes
 };
 
 using RTVDescriptorHeap = DescriptorHeap<D3D12_DESCRIPTOR_HEAP_TYPE_RTV>;
-using SRVDescriptorHeap = DescriptorHeap<D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV>;
+using ResourceDescriptorHeap = DescriptorHeap<D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV>;
 using DSVDescriptorHeap = DescriptorHeap<D3D12_DESCRIPTOR_HEAP_TYPE_DSV>;
 } // namespace d3d12

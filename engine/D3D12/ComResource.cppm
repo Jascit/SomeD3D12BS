@@ -71,23 +71,25 @@ template <typename ComObj> class ComResource
     void set_name(const char *name) noexcept
     {
         if (interface_ == nullptr || name == nullptr)
-        {
             return;
-        }
+
+        std::string_view view(name);
+        std::wstring const wide_name = utils::to_wide(view);
+
         if constexpr (d3d12_object<ComObj>)
         {
-            std::size_t length = std::strlen(name);
-            std::string_view view(name, length);
-            std::wstring wide_name = utils::to_wide(view);
-            if (FAILED(interface_->SetName(wide_name.data())))
-            {
+            if (FAILED(interface_->SetName(wide_name.c_str())))
                 core::diagnostics::log_warning("Failed to name object! Name: {}", name);
-            };
         }
         else if constexpr (dxgi_object<ComObj>)
         {
-            std::uint64_t length = std::strlen(name);
-            if (FAILED(interface_->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<UINT>(length), name)))
+            HRESULT const narrow =
+                interface_->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<UINT>(view.size()), view.data());
+
+            HRESULT const wide = interface_->SetPrivateData(
+                WKPDID_D3DDebugObjectNameW, static_cast<UINT>(wide_name.size() * sizeof(wchar_t)), wide_name.data());
+
+            if (FAILED(narrow) || FAILED(wide))
             {
                 core::diagnostics::log_warning("Failed to name object! Name: {}", name);
             }
@@ -101,43 +103,31 @@ template <typename ComObj> class ComResource
     [[nodiscard]] auto get_name() const noexcept -> std::string
     {
         if (interface_ == nullptr)
-        {
             return {};
-        }
-        if constexpr (d3d12_object<ComObj>)
+
+        UINT bytes = 0;
+        if (SUCCEEDED(interface_->GetPrivateData(WKPDID_D3DDebugObjectNameW, &bytes, nullptr)) && bytes > 0)
         {
-            std::uint32_t wlength = 0;
-            if (FAILED(interface_->GetPrivateData(WKPDID_D3DDebugObjectNameW, &wlength, nullptr)))
-            {
+            std::wstring wide(bytes / sizeof(wchar_t), L'\0');
+            if (FAILED(interface_->GetPrivateData(WKPDID_D3DDebugObjectNameW, &bytes, wide.data())))
                 return {};
-            }
-            std::wstring wide_name(wlength, L'\0');
-            if (FAILED(interface_->GetPrivateData(WKPDID_D3DDebugObjectNameW, &wlength, wide_name.data())))
-            {
-                return {};
-            }
-            std::string name = utils::to_utf8(wide_name);
-            return name;
+            while (!wide.empty() && wide.back() == L'\0')
+                wide.pop_back();
+            return utils::to_utf8(wide);
         }
-        else if constexpr (dxgi_object<ComObj>)
+
+        bytes = 0;
+        if (SUCCEEDED(interface_->GetPrivateData(WKPDID_D3DDebugObjectName, &bytes, nullptr)) && bytes > 0)
         {
-            std::uint32_t length = 0;
-            if (FAILED(interface_->GetPrivateData(WKPDID_D3DDebugObjectName, &length, nullptr)))
-            {
+            std::string narrow(bytes, '\0');
+            if (FAILED(interface_->GetPrivateData(WKPDID_D3DDebugObjectName, &bytes, narrow.data())))
                 return {};
-            }
-            std::string name(length, '\0');
-            if (FAILED(interface_->GetPrivateData(WKPDID_D3DDebugObjectName, &length, name.data())))
-            {
-                return {};
-            }
-            return name;
+            while (!narrow.empty() && narrow.back() == '\0')
+                narrow.pop_back();
+            return narrow;
         }
-        else
-        {
-            static_assert(false, "Undefined type!");
-            return {};
-        }
+
+        return {};
     }
 
   protected:

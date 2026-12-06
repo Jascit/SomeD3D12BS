@@ -11,8 +11,10 @@
 module;
 #include <d3d12.h>
 #include <type_traits>
+#include <vector>
 #include <wrl/client.h>
-export module d3d12.frame_manager:command_list;
+export module d3d12.command_list;
+import d3d12.resources;
 import d3d12.com_resource;
 import core.log;
 
@@ -26,7 +28,7 @@ class CommandAllocator : public ComResource<ID3D12CommandAllocator>
 
   public:
 #pragma region factory
-    static [[nodiscard]] auto create(ID3D12Device *device, const char *name,
+    [[nodiscard]] static auto create(ID3D12Device *device, const char *name,
                                      D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT) noexcept
         -> CommandAllocator
     {
@@ -45,10 +47,9 @@ class CommandAllocator : public ComResource<ID3D12CommandAllocator>
 
 class CommandList : public ComResource<ID3D12GraphicsCommandList10>
 {
-    using base = ComResource;
 
   public:
-    static [[nodiscard]] auto create(ID3D12Device *device, const CommandAllocator &allocator, const char *name,
+    [[nodiscard]] static auto create(ID3D12Device *device, const CommandAllocator &allocator, const char *name,
                                      D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT,
                                      ID3D12PipelineState *state = nullptr) noexcept -> CommandList
     {
@@ -61,6 +62,45 @@ class CommandList : public ComResource<ID3D12GraphicsCommandList10>
         }
         command_list.set_name(name);
         return command_list;
+    }
+
+    void copy_texture_2d(const UploadBuffer &src, Texture2D &dst, const PlacedSubresourceFootprint &footprints,
+                         D3D12_RESOURCE_STATES after_state) noexcept
+    {
+        for (std::uint32_t i = 0; i < footprints.layouts.size(); i++)
+        {
+            D3D12_TEXTURE_COPY_LOCATION src_location{};
+            src_location.pResource = src.get();
+            src_location.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+            src_location.PlacedFootprint = footprints.layouts[i];
+
+            D3D12_TEXTURE_COPY_LOCATION dst_location{};
+            dst_location.pResource = dst.get();
+            dst_location.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            dst_location.SubresourceIndex = footprints.first_subresource + i;
+
+            interface_->CopyTextureRegion(&dst_location, 0, 0, 0, &src_location, nullptr);
+        }
+        auto barriers =
+            dst.transition_subresource(footprints.first_subresource, footprints.layouts.size(), after_state);
+        interface_->ResourceBarrier(barriers.size(), barriers.data());
+    }
+    void copy_buffer(const UploadBuffer &src, std::uint64_t src_offset, GPUResource &dst, std::uint64_t dst_offset,
+                     std::uint64_t total_bytes, D3D12_RESOURCE_STATES after_state) noexcept
+    {
+        auto barrier = dst.transition(D3D12_RESOURCE_STATE_COPY_DEST);
+        if (!barrier.empty())
+        {
+            interface_->ResourceBarrier(1, barrier.data());
+        }
+
+        interface_->CopyBufferRegion(dst.get(), dst_offset, src.get(), src_offset, total_bytes);
+
+        barrier = dst.transition(after_state);
+        if (!barrier.empty())
+        {
+            interface_->ResourceBarrier(1, barrier.data());
+        }
     }
 };
 } // namespace d3d12

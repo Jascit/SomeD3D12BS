@@ -10,6 +10,7 @@ target_link_libraries(App PUBLIC
         D3D12
         Assets
         Platform
+        Render
 )
 add_executable(SomeD3D12BS main.cpp)
 target_link_libraries(SomeD3D12BS PRIVATE App)

@@ -44,7 +44,7 @@ class PipelineStateConfig
         config.config_.SampleMask = UINT_MAX;
         config.config_.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
         config.config_.RasterizerState.CullMode = D3D12_CULL_MODE_BACK;
-        config.config_.RasterizerState.FrontCounterClockwise = TRUE;
+        config.config_.RasterizerState.FrontCounterClockwise = FALSE;
         config.config_.RasterizerState.DepthClipEnable = TRUE;
         config.config_.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
         config.config_.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -56,8 +56,6 @@ class PipelineStateConfig
         config.config_.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS;
         config.config_.DepthStencilState.StencilEnable = FALSE;
         config.config_.DSVFormat = DXGI_FORMAT_D32_FLOAT;
-        config.config_.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-        config.config_.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
         return config;
     }
 

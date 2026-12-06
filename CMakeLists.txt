@@ -32,7 +32,7 @@ if (MSVC)
     )
     target_compile_definitions(CompileFlagsAllShitTogether INTERFACE
             $<$<CONFIG:RELEASE>: NDEBUG >
-            $<$<CONFIG:DEBUG>: DEBUG >
+            $<$<CONFIG:DEBUG>: ENGINE_DEBUG >
     )
 elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(CompileFlagsAllShitTogether INTERFACE
@@ -64,7 +64,9 @@ else ()
 endif ()
 
 add_subdirectory(engine/core)
+add_subdirectory(engine/ecs)
 add_subdirectory(engine/D3D12)
+add_subdirectory(engine/render)
 add_subdirectory(engine/assets)
 add_subdirectory(engine/platform)
 add_subdirectory(engine/app)

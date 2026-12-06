@@ -99,7 +99,7 @@ class Window
         ShowWindow(hwnd_, SW_SHOW);
     }
 
-    [[nodiscard]] auto get_system_handle() const -> HWND
+    [[nodiscard]] auto native_handle() const -> HWND
     {
         return hwnd_;
     }

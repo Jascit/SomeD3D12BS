@@ -18,6 +18,9 @@ target_sources(D3D12 PUBLIC
         resources/Texture2D.cppm
         resources/UploadBuffer.cppm
         resources/UploadManager.cppm
+        resources/GPUResource.cppm
+        resources/VertexBuffer.cppm
+        resources/IndexBuffer.cppm
 
         pipeline/shaders.cppm
         pipeline/pipeline.cppm
@@ -26,7 +29,6 @@ target_sources(D3D12 PUBLIC
         pipeline/InputElementLayout.cppm
         pipeline/ShaderCompiler.cppm
 
-        frame/FrameManager.cppm
         frame/CommandList.cppm
 
         descriptors/DescriptorHeap.cppm
@@ -38,7 +40,6 @@ target_sources(D3D12 PUBLIC
         context/Context.cpp
         resources/resources.cpp
         pipeline/pipeline.cpp
-        frame/FrameManager.cpp
 )
 
 target_link_libraries(D3D12 PRIVATE d3d12.lib dxgi.lib dxcompiler.lib dxguid.lib)

@@ -85,7 +85,7 @@ export namespace d3d12
 class ShaderCompiler
 {
   public:
-    static [[nodiscard]] ShaderCompiler create() noexcept
+    [[nodiscard]] static ShaderCompiler create() noexcept
     {
         ShaderCompiler compiler;
         HRESULT result =
@@ -99,7 +99,7 @@ class ShaderCompiler
         return compiler;
     }
 
-    [[nodiscard]] auto compile_shader(const std::vector<BYTE> &data, SHADER_TYPE shader_type) -> Shader
+    [[nodiscard]] auto compile_shader(const std::vector<std::byte> &data, SHADER_TYPE shader_type) -> Shader
     {
         LPCWSTR args[] = {
             L"",    L"-E",           shader_type_to_entry(shader_type), L"-T", shader_type_to_profile(shader_type),

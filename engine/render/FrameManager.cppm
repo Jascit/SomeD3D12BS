@@ -10,4 +10,3 @@
  */
 
 export module d3d12.frame_manager;
-export import :command_list;

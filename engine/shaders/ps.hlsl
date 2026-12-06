@@ -1,4 +1,4 @@
-cbuffer Rotation : register(b1, space0){
+cbuffer Rotation : register(b2, space0){
   float time;
 };
 

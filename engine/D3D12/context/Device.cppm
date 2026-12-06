@@ -23,7 +23,7 @@ class Device : public ComResource<ID3D12Device>
     using base = ComResource;
 
   public:
-    static auto create(IDXGIFactory6 *factory, const char *name) noexcept -> Device;
+    [[nodiscard]] static auto create(IDXGIFactory6 *factory, const char *name) noexcept -> Device;
 
 };
 }; // namespace d3d12

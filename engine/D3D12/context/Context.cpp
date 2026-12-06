@@ -82,11 +82,35 @@ auto CommandQueue::create(ID3D12Device *device, const char *name, D3D12_COMMAND_
     HRESULT result = device->CreateCommandQueue(&desc, IID_PPV_ARGS(command_queue.put()));
     if (FAILED(result))
     {
-        core::diagnostics::log_error("Failed to create command queue! HRESULT: {}", result);
+        core::diagnostics::log_error("Failed to create command queue! HRESULT: 0x{:08X}", result);
         return {};
     }
     command_queue.set_name(name);
+    command_queue.fence_ = Fence::create(device, "command_queue_fence");
+    if (!command_queue.fence_)
+    {
+        return {};
+    }
     return command_queue;
+}
+
+std::uint64_t CommandQueue::signal() noexcept
+{
+    return fence_.signal(get());
+}
+
+void CommandQueue::wait_cpu(std::uint64_t value) noexcept
+{
+    fence_.wait(value);
+}
+
+void CommandQueue::flush() noexcept
+{
+    fence_.wait(fence_.signal(get()));
+}
+Fence &CommandQueue::fence() noexcept
+{
+    return fence_;
 }
 
 // :Factory
@@ -143,47 +167,74 @@ Fence Fence::create(ID3D12Device *device, const char *name) noexcept
     fence.set_name(name);
     return fence;
 }
-
-std::uint64_t Fence::add_fetch() noexcept
-{
-    return ++fence_value_;
-}
-
-std::uint64_t Fence::fetch_add() noexcept
-{
-    return fence_value_++;
-}
-
-std::uint64_t Fence::get_value() noexcept
+std::uint64_t Fence::last_signaled_value() const noexcept
 {
     return fence_value_;
 }
 
-HANDLE Fence::get_event() noexcept
+std::uint64_t Fence::completed_value() const noexcept
 {
-    return fence_event_;
+    return interface_->GetCompletedValue();
+}
+
+bool Fence::is_complete(std::uint64_t value) noexcept
+{
+    return interface_->GetCompletedValue() >= value;
+}
+
+std::uint64_t Fence::signal(ID3D12CommandQueue *command_queue) noexcept
+{
+    const auto value = ++fence_value_;
+    command_queue->Signal(interface_.Get(), value);
+    return value;
+}
+
+void Fence::wait(std::uint64_t value) noexcept
+{
+    if (is_complete(value))
+        return;
+    if (SUCCEEDED(interface_->SetEventOnCompletion(value, fence_event_)))
+    {
+        WaitForSingleObject(fence_event_, INFINITE);
+    }
 }
 
 auto Context::create() noexcept -> Context
 {
-    Factory factory = Factory::create("main_factory");
-    Device device = Device::create(factory.get(), "main_device");
-    CommandQueue graphics_cmdq = CommandQueue::create(device.get(), "graphics_command_queue");
-    return {std::move(factory), std::move(device), std::move(graphics_cmdq)};
+    Context context;
+    context.factory_ = Factory::create("main_factory");
+    context.device_ = Device::create(context.factory_.get(), "main_device");
+    context.command_queue_ = CommandQueue::create(context.device_.get(), "graphics_command_queue");
+    return context;
 }
 
-ID3D12Device *Context::device() const noexcept
+const Device &Context::device() const noexcept
 {
-    return device_.get();
-}
-IDXGIFactory6 *Context::factory() const noexcept
-{
-    return factory_.get();
+    return device_;
 }
 
-ID3D12CommandQueue *Context::queue() const noexcept
+const Factory &Context::factory() const noexcept
 {
-    return command_queue_.get();
+    return factory_;
+}
+
+const CommandQueue &Context::queue() const noexcept
+{
+    return command_queue_;
+}
+Device &Context::device() noexcept
+{
+    return device_;
+}
+
+Factory &Context::factory() noexcept
+{
+    return factory_;
+}
+
+CommandQueue &Context::queue() noexcept
+{
+    return command_queue_;
 }
 
 Context::operator bool() const noexcept
@@ -193,9 +244,4 @@ Context::operator bool() const noexcept
         return false;
     }
     return true;
-}
-
-Context::Context(Factory &&factory, Device &&device, CommandQueue &&command_queue) noexcept
-    : factory_(std::move(factory)), device_(std::move(device)), command_queue_(std::move(command_queue))
-{
 }

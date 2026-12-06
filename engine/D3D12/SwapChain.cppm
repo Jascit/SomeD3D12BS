@@ -14,6 +14,7 @@ module;
 #include <dxgi1_6.h>
 #include <memory>
 #include <string>
+#include <vector>
 #include <wrl/client.h>
 export module d3d12.swapchain;
 import d3d12.descriptor_heap;
@@ -90,10 +91,10 @@ class SwapChain : public ComResource<IDXGISwapChain4>
         return descriptor_heap_.cpu_handle(index);
     }
 
-    [[nodiscard]] ID3D12Resource *current_back_buffer() const noexcept
+    [[nodiscard]] RenderTarget *current_back_buffer() noexcept
     {
         std::uint32_t index = interface_->GetCurrentBackBufferIndex();
-        return rtv_buffers_[index].get();
+        return &rtv_buffers_[index];
     }
 
 #pragma region factory
@@ -101,7 +102,7 @@ class SwapChain : public ComResource<IDXGISwapChain4>
     {
         const DXGI_SWAP_CHAIN_DESC1 swapchain_desc = config.get();
         ComPtr<IDXGISwapChain1> temp_swap_chain;
-        HRESULT result = context->factory()->CreateSwapChainForHwnd(context->queue(), hwnd, &swapchain_desc, nullptr,
+        HRESULT result = context->factory().get()->CreateSwapChainForHwnd(context->queue().get(), hwnd, &swapchain_desc, nullptr,
                                                                     nullptr, temp_swap_chain.GetAddressOf());
         if (FAILED(result))
         {
@@ -119,20 +120,22 @@ class SwapChain : public ComResource<IDXGISwapChain4>
 
         std::uint32_t buffer_count = swapchain_desc.BufferCount;
         swap_chain.descriptor_heap_ =
-            RTVDescriptorHeap::create(context->device(), "swap_chain_rtv_descriptors", swapchain_desc.BufferCount);
+            RTVDescriptorHeap::create(context->device().get(), "swap_chain_rtv_descriptors", swapchain_desc.BufferCount);
         swap_chain.buffer_count_ = buffer_count;
 
-        swap_chain.rtv_buffers_ = std::make_unique<RenderTarget[]>(buffer_count);
-        const char temp_name[] = "swap_chain_rtv_buffer  ";
-        std::string buffer_name = temp_name;
+        auto rtv_resources = std::make_unique<ComResource<ID3D12Resource>[]>(buffer_count);
+        swap_chain.rtv_buffers_.reserve(buffer_count);
+        std::string buffer_name = "swap_chain_rtv_buffer  ";
         for (UINT i = 0; i < buffer_count; i++)
         {
             buffer_name[buffer_name.size() - 1] = static_cast<char>('0' + i);
 
-            swap_chain->GetBuffer(i, IID_PPV_ARGS(swap_chain.rtv_buffers_[i].put()));
-            context->device()->CreateRenderTargetView(swap_chain.rtv_buffers_[i].get(), nullptr,
+            swap_chain->GetBuffer(i, IID_PPV_ARGS(rtv_resources[i].put()));
+            context->device()->CreateRenderTargetView(rtv_resources[i].get(), nullptr,
                                                       swap_chain.descriptor_heap_.cpu_handle(i));
-            swap_chain.rtv_buffers_[i].set_name(buffer_name.c_str());
+            rtv_resources[i].set_name(buffer_name.c_str());
+            swap_chain.rtv_buffers_.push_back(
+                ResourceFactory::adopt(std::move(rtv_resources[i]), D3D12_RESOURCE_STATE_COMMON));
         }
         swap_chain.set_name(name);
         return swap_chain;
@@ -141,7 +144,7 @@ class SwapChain : public ComResource<IDXGISwapChain4>
 
   private:
     RTVDescriptorHeap descriptor_heap_;
-    std::unique_ptr<RenderTarget[]> rtv_buffers_;
+    std::vector<RenderTarget> rtv_buffers_;
     std::uint32_t buffer_count_{};
 };
 } // namespace d3d12

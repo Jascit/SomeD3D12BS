@@ -9,45 +9,86 @@
  * @copyright Copyright (c) 2026 The Project Contributors
  */
 module;
+#include "diagnostic/assert.hpp"
+
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 export module assets.obj_parser;
 import core.log;
+import core.types;
+
+struct Token
+{
+    std::int32_t pos_index = 0;
+    std::int32_t tex_index = 0;
+    std::int32_t normal_index = 0;
+    bool operator==(const Token &other) const noexcept
+    {
+        return pos_index == other.pos_index && tex_index == other.tex_index && normal_index == other.normal_index;
+    }
+};
+
+struct TokenHasher
+{
+    static std::uint64_t operator()(const Token &token) noexcept
+    {
+        ENGINE_ASSERT(token.normal_index <= 0x1FFFFF || token.tex_index <= 0x1FFFFF || token.pos_index <= 0x1FFFFF);
+        return (static_cast<std::uint64_t>(token.normal_index) << 42 |
+                static_cast<std::uint64_t>(token.tex_index) << 21 | static_cast<std::uint64_t>(token.pos_index));
+    }
+};
+std::int32_t parse_index(std::string_view part) noexcept
+{
+    if (part.size() == 0)
+    {
+        return 0;
+    }
+    std::int32_t index = 0;
+    std::from_chars(part.data(), part.data() + part.size(), index);
+    return index;
+}
+
+std::string_view take_until(char delim, std::string_view &sv) noexcept
+{
+    std::size_t index = sv.find(delim);
+    if (index == std::string_view::npos)
+    {
+        return std::exchange(sv, {});
+    }
+    std::string_view result = sv.substr(0, index);
+    sv.remove_prefix(index + 1);
+    return result;
+}
+
+Token parse_token(std::string_view token_string) noexcept
+{
+    Token token;
+    auto position = take_until('/', token_string);
+    token.pos_index = parse_index(position);
+    auto texcoord = take_until('/', token_string);
+    token.tex_index = parse_index(texcoord);
+    auto normal = take_until('/', token_string);
+    token.normal_index = parse_index(normal);
+    return token;
+}
 
 export namespace assets
 {
-
-struct Float3
+struct MeshData
 {
-    float x;
-    float y;
-    float z;
-};
-struct Float2
-{
-    float x;
-    float y;
+    std::vector<core::Vertex> vertices;
+    std::vector<core::vertex_index> indices;
 };
 
-using position_t = Float3;
-using normal_t = Float3;
-using textcoord_t = Float2;
-
-struct Vertex
-{
-    position_t position;
-    normal_t normal;
-    textcoord_t textcoord;
-};
-using vertex_index = std::uint32_t;
 class ObjParser
 {
   public:
-    static [[nodiscard]] std::pair<std::vector<Vertex>, std::vector<vertex_index>> parse(
-        const std::filesystem::path &path)
+    [[nodiscard]] static MeshData parse(const std::filesystem::path &path)
     {
         std::ifstream file(path, std::ios::binary);
         if (!file.is_open())
@@ -55,12 +96,17 @@ class ObjParser
             core::diagnostics::log_error("Failed to open the File! File path: {}", path.string().c_str());
             return {};
         }
-        std::vector<Vertex> vertices;
-        std::vector<vertex_index> indexes;
 
-        std::vector<position_t> positions;
-        std::vector<normal_t> normals;
-        std::vector<textcoord_t> textcoords;
+        MeshData data;
+        std::unordered_map<Token, core::vertex_index, TokenHasher> map;
+
+        std::vector<core::position_t> positions;
+        std::vector<core::normal_t> normals;
+        std::vector<core::textcoord_t> textcoords;
+        // інвалідні індекси, що б не перевіряти їх чи вони не npos
+        positions.push_back({0.F, 0.F, 0.F});
+        normals.push_back({0.F, 0.F, 0.F});
+        textcoords.push_back({0.F, 0.F});
 
         std::string line;
         while (std::getline(file, line))
@@ -70,7 +116,7 @@ class ObjParser
             stream >> tag;
             if (tag == "v")
             {
-                position_t pos;
+                core::position_t pos;
                 stream >> pos.x;
                 stream >> pos.y;
                 stream >> pos.z;
@@ -78,7 +124,7 @@ class ObjParser
             }
             if (tag == "vn")
             {
-                normal_t normal;
+                core::normal_t normal;
                 stream >> normal.x;
                 stream >> normal.y;
                 stream >> normal.z;
@@ -86,7 +132,7 @@ class ObjParser
             }
             if (tag == "vt")
             {
-                textcoord_t textcoord;
+                core::textcoord_t textcoord;
                 float buffer_y = 0;
                 stream >> textcoord.x;
                 stream >> buffer_y;
@@ -95,45 +141,57 @@ class ObjParser
             }
             if (tag == "f")
             {
-                Vertex quad[4];
-                for (int i = 0; i < 4; i++)
+                auto tokens_line = stream.view();
+                tokens_line.remove_prefix(2);
+                size_t current_offset = 0;
+                std::vector<Token> tokens;
+                while (current_offset != tokens_line.size())
                 {
-                    std::uint32_t triangle_indexes[3];
-                    std::string triangle_description;
-                    stream >> triangle_description;
-                    triangle_description.push_back('/');
-
-                    std::uint32_t current_pos = 0; // not /; its either posof('/')+1 or start or end("\0")
-                    for (int j = 0; j < 3; j++)
+                    size_t token_start = current_offset;
+                    size_t token_end = tokens_line.find(' ', current_offset);
+                    if (token_end == std::string::npos)
                     {
-                        std::uint32_t char_count = 0; // how many chars is there until / symbol
-                        for (; triangle_description[current_pos + char_count] != '/'; char_count++)
+                        if (current_offset >= tokens_line.size())
                         {
+                            break;
                         }
-                        std::string num_string = triangle_description.substr(current_pos, char_count);
-                        triangle_indexes[j] = std::stoi(num_string);
-                        current_pos += char_count + 1;
+                        token_end = tokens_line.size() + 1;
                     }
-                    quad[i].position = positions[triangle_indexes[0] - 1];
-                    quad[i].textcoord = textcoords[triangle_indexes[1] - 1];
-                    quad[i].normal = normals[triangle_indexes[2] - 1];
+                    current_offset = token_end + 1;
+                    std::string_view token_string = tokens_line.substr(token_start, token_end - token_start);
+                    auto token = parse_token(token_string);
+                    tokens.push_back(token);
                 }
 
-                // CCW: 0->3->2->1 CW: 0->1->2->3
-                std::uint32_t start_index = static_cast<std::uint32_t>(vertices.size());
-                vertices.push_back(quad[0]);
-                vertices.push_back(quad[3]);
-                vertices.push_back(quad[2]);
-                vertices.push_back(quad[1]);
-                indexes.push_back(start_index);
-                indexes.push_back(start_index + 1);
-                indexes.push_back(start_index + 2);
-                indexes.push_back(start_index);
-                indexes.push_back(start_index + 2);
-                indexes.push_back(start_index + 3);
+                auto func = [&](const Token &token) {
+                    core::vertex_index index = 0;
+                    auto it = map.find(token);
+                    if (it == map.end())
+                    {
+                        data.vertices.push_back({.position = positions[token.pos_index],
+                                                 .normal = normals[token.normal_index],
+                                                 .textcoord = textcoords[token.tex_index]});
+                        map.emplace(token, data.vertices.size() - 1);
+                        index = data.vertices.size() - 1;
+                    }
+                    else
+                    {
+                        index = it->second;
+                    }
+                    return index;
+                };
+                core::vertex_index main_vertex_index = func(tokens[0]);
+                for (size_t i = 1; i < tokens.size() - 1; i++)
+                {
+                    core::vertex_index index1 = func(tokens[i]);
+                    core::vertex_index index2 = func(tokens[i + 1]);
+                    data.indices.push_back(main_vertex_index);
+                    data.indices.push_back(index1);
+                    data.indices.push_back(index2);
+                }
             }
         }
-        return std::make_pair(std::move(vertices), std::move(indexes));
+        return data;
     }
 };
 } // namespace assets

@@ -1,5 +1,9 @@
-cbuffer CameraShit : register(b0, space0){
-  float4x4 mvp;
+cbuffer Constants : register(b0, space0){
+  float4x4 world;
+};
+
+cbuffer Cammera : register(b1, space0){
+  float4x4 view_proj;
 };
 
 struct VSInput {
@@ -15,7 +19,8 @@ struct VSOutput {
 
 VSOutput VSMain(VSInput input) {
   VSOutput output;
-  output.position = mul(float4(input.position, 1.0f), mvp);
+  float4x4 wvp = mul(world, view_proj);
+  output.position = mul(float4(input.position, 1.0f), wvp);
   output.texcoords = input.texcoords;
   return output;
 }

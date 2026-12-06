@@ -29,13 +29,16 @@ class Fence : public ComResource<ID3D12Fence1>
     Fence(const Fence &other) noexcept = delete;
     auto operator=(const Fence &other) noexcept -> Fence & = delete;
 
-    static [[nodiscard]] Fence create(ID3D12Device *device, const char *name) noexcept;
-    [[nodiscard]] std::uint64_t add_fetch() noexcept;
-    [[nodiscard]] std::uint64_t fetch_add() noexcept;
-    [[nodiscard]] std::uint64_t get_value() noexcept;
-    [[nodiscard]] HANDLE get_event() noexcept;
+    [[nodiscard]] static Fence create(ID3D12Device *device, const char *name) noexcept;
 
-private:
+    [[nodiscard]] std::uint64_t last_signaled_value() const noexcept;
+    [[nodiscard]] std::uint64_t completed_value() const noexcept;
+    [[nodiscard]] bool is_complete(std::uint64_t value) noexcept;
+
+    [[nodiscard]] std::uint64_t signal(ID3D12CommandQueue *) noexcept;
+    void wait(std::uint64_t value) noexcept;
+
+  private:
     std::uint64_t fence_value_{};
     HANDLE fence_event_{};
 };

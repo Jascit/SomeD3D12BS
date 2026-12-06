@@ -10,17 +10,10 @@
  */
 module;
 #include <cstdint>
-#include <d3d12.h>
 export module d3d12.resources:upload_buffer;
-import d3d12.com_resource;
+import :gpu_resource;
 
 export namespace d3d12
 {
-struct UploadBufferDesc
-{
-    std::uint64_t total_bytes;
-    const char *name;
-};
-
-using UploadBuffer = ComResource<ID3D12Resource>;
+using UploadBuffer = GPUResource;
 } // namespace d3d12

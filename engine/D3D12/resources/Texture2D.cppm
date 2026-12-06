@@ -12,7 +12,7 @@ module;
 #include <cstdint>
 #include <d3d12.h>
 export module d3d12.resources:texture_2d;
-import d3d12.com_resource;
+import :gpu_resource;
 
 export namespace d3d12
 {
@@ -26,7 +26,5 @@ struct Texture2DDesc
     const char *name = nullptr;
 };
 
-class Texture2D : public ComResource<ID3D12Resource>
-{
-};
+using Texture2D = GPUResource;
 } // namespace d3d12

@@ -22,15 +22,16 @@ export namespace d3d12
 class Context
 {
   public:
-    static [[nodiscard]] auto create() noexcept -> Context;
-    [[nodiscard]] ID3D12Device *device() const noexcept;
-    [[nodiscard]] IDXGIFactory6 *factory() const noexcept;
-    [[nodiscard]] ID3D12CommandQueue *queue() const noexcept;
+    [[nodiscard]] static auto create() noexcept -> Context;
+    [[nodiscard]] const Device& device() const noexcept;
+    [[nodiscard]] const Factory& factory() const noexcept;
+    [[nodiscard]] const CommandQueue& queue() const noexcept;
+    [[nodiscard]] Device& device() noexcept;
+    [[nodiscard]] Factory& factory() noexcept;
+    [[nodiscard]] CommandQueue& queue() noexcept;
     explicit operator bool() const noexcept;
 
   private:
-    Context(Factory &&factory, Device &&device, CommandQueue &&command_queue) noexcept;
-
     Factory factory_;
     Device device_;
     CommandQueue command_queue_;

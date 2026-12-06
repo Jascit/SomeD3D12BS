@@ -39,6 +39,7 @@ class ISink
   public:
     virtual ~ISink() = default;
     virtual void write(const Event &event) = 0;
+    virtual void flush() = 0;
 };
 
 class ConsoleSink : public ISink
@@ -46,6 +47,7 @@ class ConsoleSink : public ISink
   public:
     ~ConsoleSink() override = default;
     void write(const Event &event) override;
+    void flush() override;
 };
 
 class FileSink : public ISink
@@ -54,6 +56,7 @@ class FileSink : public ISink
     explicit FileSink(std::filesystem::path path);
     ~FileSink() override = default;
     void write(const Event &event) override;
+    void flush() override;
 
   private:
     std::ofstream file_;
@@ -75,6 +78,7 @@ class Logger
 
     void register_sink(std::unique_ptr<ISink> sink);
 
+    void flush();
   private:
     Logger() = default;
     std::vector<std::unique_ptr<ISink>> sinks_;

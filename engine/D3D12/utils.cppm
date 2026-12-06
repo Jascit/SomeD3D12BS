@@ -143,14 +143,23 @@ class Reporter
 {
   public:
     Reporter() noexcept = default;
+    Reporter(Reporter &&other) noexcept : moved_(std::exchange(other.moved_, 1))
+    {
+    }
     ~Reporter() noexcept
     {
-        ComPtr<IDXGIDebug1> dxgi_debug;
-        if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgi_debug))))
+        if (!moved_)
         {
-            dxgi_debug->ReportLiveObjects(DXGI_DEBUG_ALL,
-                                          DXGI_DEBUG_RLO_FLAGS(DXGI_DEBUG_RLO_DETAIL | DXGI_DEBUG_RLO_IGNORE_INTERNAL));
+            ComPtr<IDXGIDebug1> dxgi_debug;
+            if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgi_debug))))
+            {
+                dxgi_debug->ReportLiveObjects(
+                    DXGI_DEBUG_ALL, DXGI_DEBUG_RLO_FLAGS(DXGI_DEBUG_RLO_DETAIL | DXGI_DEBUG_RLO_IGNORE_INTERNAL));
+            }
         }
     }
+
+  private:
+    bool moved_{0};
 };
 } // namespace d3d12::utils
